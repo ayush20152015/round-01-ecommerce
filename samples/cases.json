@@ -1,0 +1,189 @@
+[
+  {
+    "title": "Both ends of a price range are included",
+    "explanation": "The bottle costs exactly 79900 and the shoes exactly 349900.",
+    "steps": [
+      {
+        "request": "GET /api/products?minPrice=79900&maxPrice=349900&sort=price",
+        "expect": {
+          "status": 200,
+          "body": {
+            "data": [
+              {
+                "name": "Steel Water Bottle",
+                "price": 79900
+              },
+              {
+                "name": "Canvas Backpack",
+                "price": 189900
+              },
+              {
+                "name": "Trail Running Shoes",
+                "price": 349900
+              }
+            ],
+            "pagination": {
+              "total": 3
+            }
+          }
+        }
+      }
+    ]
+  },
+  {
+    "title": "The last page is partly filled",
+    "explanation": "Five products with two per page make three pages.",
+    "steps": [
+      {
+        "request": "GET /api/products?page=3&limit=2",
+        "expect": {
+          "status": 200,
+          "body": {
+            "data": [
+              {
+                "name": "Wool Socks"
+              }
+            ],
+            "pagination": {
+              "page": 3,
+              "limit": 2,
+              "total": 5,
+              "totalPages": 3
+            }
+          }
+        }
+      }
+    ]
+  },
+  {
+    "title": "A discount applies to every unit",
+    "explanation": "2 × 349900 = 699800, and 10% of that is 69980. Shipping is free because 629820 is at least 50000.",
+    "steps": [
+      {
+        "request": "POST /api/carts",
+        "save": {
+          "cart": "id"
+        },
+        "expect": {
+          "status": 201
+        }
+      },
+      {
+        "request": "POST /api/carts/{{cart}}/items",
+        "body": {
+          "productId": "prod_1",
+          "quantity": 2
+        },
+        "expect": {
+          "status": 201,
+          "body": {
+            "items": [
+              {
+                "quantity": 2,
+                "lineTotal": 629820
+              }
+            ],
+            "subtotal": 699800,
+            "discount": 69980,
+            "shipping": 0,
+            "total": 629820
+          }
+        }
+      }
+    ]
+  },
+  {
+    "title": "A small cart pays shipping",
+    "explanation": "The socks cost 29900, so 4900 for shipping is added.",
+    "steps": [
+      {
+        "request": "POST /api/carts",
+        "save": {
+          "cart": "id"
+        },
+        "expect": {
+          "status": 201
+        }
+      },
+      {
+        "request": "POST /api/carts/{{cart}}/items",
+        "body": {
+          "productId": "prod_5",
+          "quantity": 1
+        },
+        "expect": {
+          "status": 201,
+          "body": {
+            "subtotal": 29900,
+            "discount": 0,
+            "shipping": 4900,
+            "total": 34800
+          }
+        }
+      }
+    ]
+  },
+  {
+    "title": "A refused order changes no stock",
+    "explanation": "Only 4 pairs of boots are left, so the order for 5 is refused. The bottles must still be 40.",
+    "steps": [
+      {
+        "request": "POST /api/carts",
+        "save": {
+          "cart": "id"
+        },
+        "expect": {
+          "status": 201
+        }
+      },
+      {
+        "request": "POST /api/carts/{{cart}}/items",
+        "body": {
+          "productId": "prod_3",
+          "quantity": 2
+        },
+        "expect": {
+          "status": 201
+        }
+      },
+      {
+        "request": "POST /api/carts/{{cart}}/items",
+        "body": {
+          "productId": "prod_2",
+          "quantity": 5
+        },
+        "expect": {
+          "status": 201
+        }
+      },
+      {
+        "request": "POST /api/orders",
+        "body": {
+          "cartId": "{{cart}}",
+          "customer": {
+            "name": "Meera Iyer",
+            "email": "meera@example.com"
+          },
+          "shippingAddress": "14 Lake Road, Pune"
+        },
+        "expect": {
+          "status": 409,
+          "body": {
+            "error": {
+              "code": "INSUFFICIENT_STOCK"
+            }
+          }
+        }
+      },
+      {
+        "request": "GET /api/products/prod_3",
+        "expect": {
+          "status": 200,
+          "body": {
+            "stock": 40
+          }
+        }
+      }
+    ]
+  }
+]
